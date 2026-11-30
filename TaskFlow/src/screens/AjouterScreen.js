@@ -1,35 +1,61 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { creerTache, getCategories } from '../services/api';
 import { COULEURS } from '../styles/couleurs';
 import { stylesCommuns } from '../styles/communs';
+import { afficherErreur } from '../utils/afficherErreur';
 
 export default function AjouterScreen({ navigation }) {
   const [titre, setTitre] = useState('');
-  const [categorie, setCategorie] = useState('');
+  const [description, setDescription] = useState('');
+  const [categorieId, setCategorieId] = useState(null); // null = sans catégorie
+  const [categories, setCategories] = useState([]);
+  const [categoriesIndisponibles, setCategoriesIndisponibles] = useState(false);
+  const [envoi, setEnvoi] = useState(false);
 
-  function ajouterTache() {
-    const titreNettoye = titre.trim();
+  // Charge les catégories de la base une fois, à l'ouverture de l'écran.
+  useEffect(() => {
+    getCategories()
+      .then(setCategories)
+      .catch(() => setCategoriesIndisponibles(true));
+  }, []);
 
-    if (!titreNettoye) {
+  const titreNettoye = titre.trim();
+  const peutEnvoyer = titreNettoye !== '' && !envoi;
+
+  // Envoie la tâche à l'API ; en cas de succès, retour à l'accueil (qui recharge la liste).
+  async function ajouterTache() {
+    if (!peutEnvoyer) {
       return;
     }
 
-    // Retour à l'accueil en transmettant la nouvelle tâche via les params.
-    navigation.popTo('Accueil', {
-      nouvelleTache: {
-        id: Date.now().toString(),
+    setEnvoi(true);
+    try {
+      await creerTache({
         titre: titreNettoye,
-        categorie: categorie.trim() || 'Autre',
-        terminee: false,
-      },
-    });
+        description: description.trim() || null,
+        categorie_id: categorieId,
+      });
+      navigation.goBack();
+    } catch (e) {
+      afficherErreur("Impossible d'ajouter la tâche", e.message);
+      setEnvoi(false);
+    }
   }
 
   return (
     <SafeAreaView edges={['top']} style={stylesCommuns.safeArea}>
-      <View style={styles.container}>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <Pressable
           accessibilityLabel="Retour à l'accueil"
           accessibilityRole="button"
@@ -46,6 +72,8 @@ export default function AjouterScreen({ navigation }) {
           <Text style={styles.label}>Titre</Text>
           <TextInput
             autoFocus
+            editable={!envoi}
+            maxLength={200}
             onChangeText={setTitre}
             placeholder="Ex. Préparer la soutenance"
             placeholderTextColor={COULEURS.muted}
@@ -53,36 +81,74 @@ export default function AjouterScreen({ navigation }) {
             value={titre}
           />
 
-          <Text style={styles.label}>Catégorie</Text>
+          <Text style={styles.label}>Description (facultative)</Text>
           <TextInput
-            onChangeText={setCategorie}
-            placeholder="Ex. Dev, Design, QA..."
+            editable={!envoi}
+            multiline
+            onChangeText={setDescription}
+            placeholder="Ex. Slides et démonstration de l'application"
             placeholderTextColor={COULEURS.muted}
-            style={styles.input}
-            value={categorie}
+            style={[styles.input, styles.inputMultiligne]}
+            value={description}
           />
+
+          <Text style={styles.label}>Catégorie</Text>
+          {categoriesIndisponibles ? (
+            <Text style={styles.aide}>
+              Catégories indisponibles : la tâche sera créée sans catégorie.
+            </Text>
+          ) : (
+            <View style={styles.categories}>
+              {categories.map((categorie) => {
+                const selectionnee = categorie.id === categorieId;
+                return (
+                  <Pressable
+                    accessibilityLabel={`Catégorie ${categorie.nom}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: selectionnee }}
+                    disabled={envoi}
+                    key={categorie.id}
+                    // Un second appui sur la catégorie choisie la désélectionne.
+                    onPress={() => setCategorieId(selectionnee ? null : categorie.id)}
+                    style={({ pressed }) => [
+                      styles.chip,
+                      selectionnee && styles.chipSelectionnee,
+                      pressed && stylesCommuns.pressed,
+                    ]}>
+                    <Text style={[styles.chipTexte, selectionnee && styles.chipTexteSelectionne]}>
+                      {categorie.nom}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
 
           <Pressable
             accessibilityLabel="Ajouter la tâche"
             accessibilityRole="button"
-            disabled={!titre.trim()}
+            accessibilityState={{ disabled: !peutEnvoyer, busy: envoi }}
+            disabled={!peutEnvoyer}
             onPress={ajouterTache}
             style={({ pressed }) => [
               styles.saveButton,
-              !titre.trim() && styles.disabledButton,
+              !peutEnvoyer && styles.disabledButton,
               pressed && stylesCommuns.pressed,
             ]}>
-            <Text style={styles.saveButtonText}>Ajouter la tâche</Text>
+            {envoi ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.saveButtonText}>Ajouter la tâche</Text>
+            )}
           </Pressable>
         </View>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
     padding: 20,
   },
   backButton: {
@@ -127,12 +193,47 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 14,
   },
+  inputMultiligne: {
+    minHeight: 90,
+    textAlignVertical: 'top',
+  },
+  aide: {
+    color: COULEURS.muted,
+    fontSize: 14,
+    marginBottom: 20,
+  },
+  categories: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 20,
+  },
+  chip: {
+    borderColor: COULEURS.bordure,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  chipSelectionnee: {
+    backgroundColor: COULEURS.accent,
+    borderColor: COULEURS.accent,
+  },
+  chipTexte: {
+    color: COULEURS.texte,
+    fontSize: 14,
+  },
+  chipTexteSelectionne: {
+    color: COULEURS.primaire,
+    fontWeight: '700',
+  },
   saveButton: {
     alignItems: 'center',
     backgroundColor: COULEURS.primaire,
     borderRadius: 12,
     marginTop: 12,
-    paddingVertical: 15,
+    minHeight: 52,
+    justifyContent: 'center',
   },
   disabledButton: {
     opacity: 0.45,

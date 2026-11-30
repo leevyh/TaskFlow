@@ -24,9 +24,11 @@ export default function TacheCard({
           onPress={onPress}
           style={({ pressed }) => [styles.detailZone, pressed && stylesCommuns.pressed]}>
           <Text style={[styles.title, terminee && styles.completedTitle]}>{titre}</Text>
-          <View style={styles.categoryBadge}>
-            <Text style={styles.categoryText}>{categorie}</Text>
-          </View>
+          {categorie ? (
+            <View style={styles.categoryBadge}>
+              <Text style={styles.categoryText}>{categorie}</Text>
+            </View>
+          ) : null}
         </Pressable>
 
         <Pressable

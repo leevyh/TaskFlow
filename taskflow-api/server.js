@@ -6,6 +6,7 @@ const express = require('express');
 
 const pool = require('./db');
 const tachesRouter = require('./routes/taches');
+const categoriesRouter = require('./routes/categories');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -20,6 +21,7 @@ app.get('/', (req, res) => {
 });
 
 app.use('/api/taches', tachesRouter);
+app.use('/api/categories', categoriesRouter);
 
 // Route inconnue → 404
 app.use((req, res) => {

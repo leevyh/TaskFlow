@@ -53,3 +53,9 @@ export async function modifierTache(id, modifications) {
 export async function supprimerTache(id) {
   await api.delete(`/taches/${id}`);
 }
+
+// GET /categories : les catégories disponibles (pour le formulaire d'ajout).
+export async function getCategories() {
+  const reponse = await api.get('/categories');
+  return reponse.data;
+}
