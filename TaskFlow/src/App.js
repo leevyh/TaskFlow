@@ -1,5 +1,14 @@
-import AccueilScreen from './screens/AccueilScreen';
+import { NavigationContainer } from '@react-navigation/native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import AppNavigator from './navigation/AppNavigator';
 
 export default function App() {
-  return <AccueilScreen />;
+  return (
+    <SafeAreaProvider>
+      <NavigationContainer>
+        <AppNavigator />
+      </NavigationContainer>
+    </SafeAreaProvider>
+  );
 }
