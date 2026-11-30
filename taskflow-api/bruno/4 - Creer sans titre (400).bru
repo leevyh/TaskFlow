@@ -1,0 +1,27 @@
+meta {
+  name: 4 - Creer sans titre (400)
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/taches
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "description": "Pas de titre"
+  }
+}
+
+tests {
+  test("renvoie 400", function () {
+    expect(res.getStatus()).to.equal(400);
+  });
+
+  test("explique que le titre est obligatoire", function () {
+    expect(res.getBody().erreur).to.include("titre");
+  });
+}

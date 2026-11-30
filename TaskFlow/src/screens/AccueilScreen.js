@@ -1,90 +1,139 @@
-import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import TacheCard from '../components/TacheCard';
+import { getTaches, modifierTache, supprimerTache } from '../services/api';
 import { COULEURS } from '../styles/couleurs';
 import { stylesCommuns } from '../styles/communs';
+import { afficherErreur } from '../utils/afficherErreur';
 
-const TACHES_INITIALES = [
-  { id: '1', titre: 'Créer la maquette', categorie: 'Design', terminee: true },
-  { id: '2', titre: 'Installer Expo', categorie: 'Setup', terminee: true },
-  { id: '3', titre: 'Composant TacheCard', categorie: 'Dev', terminee: true },
-  { id: '4', titre: "Écran d'accueil", categorie: 'Dev', terminee: true },
-  { id: '5', titre: 'Tester sur téléphone', categorie: 'QA', terminee: false },
-];
+function EnTete() {
+  return (
+    <View style={styles.header}>
+      <Text style={styles.title}>TaskFlow</Text>
+      <Text style={stylesCommuns.subtitle}>Vos tâches du moment.</Text>
+    </View>
+  );
+}
 
-export default function AccueilScreen({ navigation, route }) {
-  const [taches, setTaches] = useState(TACHES_INITIALES);
-  const nouvelleTache = route.params?.nouvelleTache;
+export default function AccueilScreen({ navigation }) {
+  const [taches, setTaches] = useState([]);
+  const [chargement, setChargement] = useState(true); // premier chargement
+  const [rafraichissement, setRafraichissement] = useState(false); // tirer pour rafraîchir
+  const [erreur, setErreur] = useState(null);
 
-  const [derniereTacheAjoutee, setDerniereTacheAjoutee] = useState(null);
+  // Récupère les tâches depuis l'API et met à jour l'un des trois états.
+  const chargerTaches = useCallback(async () => {
+    try {
+      const donnees = await getTaches();
+      setTaches(donnees);
+      setErreur(null);
+    } catch (e) {
+      setErreur(e.message);
+    } finally {
+      setChargement(false);
+      setRafraichissement(false);
+    }
+  }, []);
 
-  // Quand AjouterScreen revient avec une nouvelle tâche (route.params),
-  // on l'ajoute une seule fois au state.
-  if (nouvelleTache && nouvelleTache.id !== derniereTacheAjoutee) {
-    setDerniereTacheAjoutee(nouvelleTache.id);
-    setTaches((tachesActuelles) => [...tachesActuelles, nouvelleTache]);
+  // Recharge la liste à chaque fois que l'écran redevient visible
+  // (au lancement, et au retour depuis Ajouter ou Détail).
+  useFocusEffect(
+    useCallback(() => {
+      chargerTaches();
+    }, [chargerTaches])
+  );
+
+  function reessayer() {
+    setChargement(true);
+    chargerTaches();
   }
 
-  const tacheTerminee = route.params?.tacheTerminee;
-  const [derniereCleTerminee, setDerniereCleTerminee] = useState(null);
+  function rafraichir() {
+    setRafraichissement(true);
+    chargerTaches();
+  }
 
-  // Quand DetailScreen revient avec "Marquer terminée", on passe la tâche
-  // à terminee: true (une seule fois par demande, grâce à sa clé unique).
-  if (tacheTerminee && tacheTerminee.cle !== derniereCleTerminee) {
-    setDerniereCleTerminee(tacheTerminee.cle);
-    setTaches((tachesActuelles) =>
-      tachesActuelles.map((tache) =>
-        tache.id === tacheTerminee.id ? { ...tache, terminee: true } : tache
-      )
+  // Supprime la tâche dans la base, puis recharge la liste.
+  async function gererSuppression(id) {
+    try {
+      await supprimerTache(id);
+      await chargerTaches();
+    } catch (e) {
+      afficherErreur('Suppression impossible', e.message);
+    }
+  }
+
+  // Bascule terminée / à faire dans la base, puis remplace la tâche par celle renvoyée par l'API.
+  async function gererBascule(tache) {
+    try {
+      const tacheAJour = await modifierTache(tache.id, { terminee: !tache.terminee });
+      setTaches((tachesActuelles) =>
+        tachesActuelles.map((t) => (t.id === tacheAJour.id ? tacheAJour : t))
+      );
+    } catch (e) {
+      afficherErreur('Modification impossible', e.message);
+    }
+  }
+
+  // État 1 : chargement
+  if (chargement) {
+    return (
+      <SafeAreaView edges={['top']} style={stylesCommuns.safeArea}>
+        <View style={styles.enTeteSeul}>
+          <EnTete />
+        </View>
+        <View style={styles.centre}>
+          <ActivityIndicator color={COULEURS.primaire} size="large" />
+          <Text style={styles.message}>Chargement des tâches…</Text>
+        </View>
+      </SafeAreaView>
     );
   }
 
-  // Bascule le champ "terminee" d'une tâche, sans muter le tableau.
-  function basculerTache(id) {
-    setTaches((tachesActuelles) =>
-      tachesActuelles.map((tache) =>
-        tache.id === id ? { ...tache, terminee: !tache.terminee } : tache
-      )
+  // État 2 : erreur
+  if (erreur) {
+    return (
+      <SafeAreaView edges={['top']} style={stylesCommuns.safeArea}>
+        <View style={styles.enTeteSeul}>
+          <EnTete />
+        </View>
+        <View style={styles.centre}>
+          <Text style={styles.erreurTitre}>Oups, une erreur est survenue</Text>
+          <Text style={styles.message}>{erreur}</Text>
+          <Pressable
+            accessibilityLabel="Réessayer de charger les tâches"
+            accessibilityRole="button"
+            onPress={reessayer}
+            style={({ pressed }) => [styles.retryButton, pressed && stylesCommuns.pressed]}>
+            <Text style={styles.retryButtonText}>Réessayer</Text>
+          </Pressable>
+        </View>
+      </SafeAreaView>
     );
   }
 
-  // Retire une tâche du state.
-  function supprimerTache(id) {
-    setTaches((tachesActuelles) =>
-      tachesActuelles.filter((tache) => tache.id !== id)
-    );
-  }
-
+  // État 3 : succès
   return (
     <SafeAreaView edges={['top']} style={stylesCommuns.safeArea}>
       <FlatList
         contentContainerStyle={styles.contentContainer}
         data={taches}
-        keyExtractor={(tache) => tache.id}
+        keyExtractor={(tache) => String(tache.id)}
         ListEmptyComponent={
           <Text style={styles.emptyMessage}>Aucune tâche, ajoutez-en une !</Text>
         }
-        ListHeaderComponent={
-          <View style={styles.header}>
-            <Text style={styles.title}>TaskFlow</Text>
-            <Text style={stylesCommuns.subtitle}>Vos tâches du moment.</Text>
-          </View>
-        }
+        ListHeaderComponent={<EnTete />}
+        onRefresh={rafraichir}
+        refreshing={rafraichissement}
         renderItem={({ item: tache }) => (
           <TacheCard
             categorie={tache.categorie}
-            onPress={() =>
-              navigation.navigate('Detail', {
-                id: tache.id,
-                titre: tache.titre,
-                categorie: tache.categorie,
-                terminee: tache.terminee,
-              })
-            }
-            onRemove={() => supprimerTache(tache.id)}
-            onToggle={() => basculerTache(tache.id)}
+            onPress={() => navigation.navigate('Detail', { tache })}
+            onRemove={() => gererSuppression(tache.id)}
+            onToggle={() => gererBascule(tache)}
             terminee={tache.terminee}
             titre={tache.titre}
           />
@@ -111,12 +160,47 @@ const styles = StyleSheet.create({
     paddingBottom: 110,
     padding: 20,
   },
+  enTeteSeul: {
+    paddingHorizontal: 20,
+    paddingTop: 20,
+  },
   header: {
     marginBottom: 24,
   },
   title: {
     color: COULEURS.primaire,
     fontSize: 32,
+    fontWeight: '700',
+  },
+  centre: {
+    alignItems: 'center',
+    flex: 1,
+    justifyContent: 'center',
+    paddingBottom: 110,
+    paddingHorizontal: 32,
+  },
+  message: {
+    color: COULEURS.muted,
+    fontSize: 15,
+    marginTop: 12,
+    textAlign: 'center',
+  },
+  erreurTitre: {
+    color: COULEURS.danger,
+    fontSize: 18,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  retryButton: {
+    backgroundColor: COULEURS.primaire,
+    borderRadius: 12,
+    marginTop: 20,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+  },
+  retryButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
     fontWeight: '700',
   },
   emptyMessage: {

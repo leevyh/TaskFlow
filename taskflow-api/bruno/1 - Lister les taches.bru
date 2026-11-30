@@ -1,0 +1,25 @@
+meta {
+  name: 1 - Lister les taches
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/taches
+  body: none
+  auth: none
+}
+
+tests {
+  test("renvoie 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("renvoie une liste de taches", function () {
+    expect(res.getBody()).to.be.an("array").that.is.not.empty;
+  });
+
+  test("chaque tache contient le nom de sa categorie (JOIN)", function () {
+    res.getBody().forEach((tache) => expect(tache).to.have.property("categorie"));
+  });
+}

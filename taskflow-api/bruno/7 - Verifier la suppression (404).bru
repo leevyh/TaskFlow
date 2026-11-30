@@ -1,0 +1,17 @@
+meta {
+  name: 7 - Verifier la suppression (404)
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/taches/16
+  body: none
+  auth: none
+}
+
+tests {
+  test("la tache supprimee n'existe plus (404)", function () {
+    expect(res.getStatus()).to.equal(404);
+  });
+}

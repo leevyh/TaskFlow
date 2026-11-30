@@ -1,0 +1,26 @@
+meta {
+  name: 8 - Lister les categories
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/api/categories
+  body: none
+  auth: none
+}
+
+tests {
+  test("renvoie 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("chaque categorie a un id et un nom", function () {
+    const categories = res.getBody();
+    expect(categories).to.be.an("array").that.is.not.empty;
+    categories.forEach((categorie) => {
+      expect(categorie.id).to.be.a("number");
+      expect(categorie.nom).to.be.a("string");
+    });
+  });
+}

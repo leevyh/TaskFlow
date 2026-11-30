@@ -1,0 +1,27 @@
+meta {
+  name: 5 - Terminer la tache (PUT)
+  type: http
+  seq: 5
+}
+
+put {
+  url: {{baseUrl}}/api/taches/16
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "terminee": true
+  }
+}
+
+tests {
+  test("renvoie 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  
+  test("terminee vaut maintenant true", function () {
+    expect(res.getBody().terminee).to.equal(true);
+  });
+}
