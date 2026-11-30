@@ -1,0 +1,21 @@
+meta {
+  name: 2 - Tache inexistante (404)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/taches/9999
+  body: none
+  auth: none
+}
+
+tests {
+  test("renvoie 404", function () {
+    expect(res.getStatus()).to.equal(404);
+  });
+
+  test("renvoie un message d'erreur", function () {
+    expect(res.getBody()).to.have.property("erreur");
+  });
+}

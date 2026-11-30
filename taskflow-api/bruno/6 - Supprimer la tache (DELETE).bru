@@ -1,0 +1,17 @@
+meta {
+  name: 6 - Supprimer la tache (DELETE)
+  type: http
+  seq: 6
+}
+
+delete {
+  url: {{baseUrl}}/api/taches/16
+  body: none
+  auth: none
+}
+
+tests {
+  test("renvoie 204", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

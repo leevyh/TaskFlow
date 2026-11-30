@@ -1,0 +1,37 @@
+meta {
+  name: 3 - Creer une tache (201)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/taches
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "titre": "Tâche de test Bruno",
+    "description": "Créée depuis Bruno",
+    "categorie_id": 1
+  }
+}
+
+script:post-response {
+  // Mémorise l'id créé pour les requêtes 5 et 6.
+  bru.setVar("tacheId", res.getBody().id);
+}
+
+tests {
+  test("renvoie 201", function () {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("renvoie la tache creee avec son id", function () {
+    const tache = res.getBody();
+    expect(tache.id).to.be.a("number");
+    expect(tache.titre).to.equal("Tâche de test Bruno");
+    expect(tache.terminee).to.equal(false);
+  });
+}
